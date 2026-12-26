@@ -20,6 +20,15 @@ npm start -- --dry-run
 npm start -- --input .\data\performers_list.txt
 ```
 
+## Code quality
+
+```powershell
+npm run format       # Format supported project files with Prettier
+npm run format:check # Check formatting without changing files
+npm run lint         # Run ESLint
+npm run lint:fix     # Apply safe ESLint fixes
+```
+
 The scraper tries ordinary HTTP first and uses a standard Playwright browser only when the page needs JavaScript or the HTTP response cannot be parsed. It uses a small configurable concurrency (`SCRAPE_CONCURRENCY`, default `3`) and does not use stealth plugins or anti-bot challenge bypasses. If Babepedia returns a challenge page, that profile is marked failed with the reason in the CSV report.
 
 ## Database behavior

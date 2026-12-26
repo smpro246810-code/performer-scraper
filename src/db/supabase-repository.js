@@ -2,8 +2,19 @@ import { createClient } from '@supabase/supabase-js';
 import { deriveCategory } from './category.js';
 
 const ARRAY_COLUMNS = new Set([
-  'Aliases', 'Nationality', 'Ethnicity', 'Professions', 'Hair Color', 'Tattoos', 'Piercings',
-  'Pubic Hair', 'Performances', 'Profile Image URLs', 'Picture Sets', 'Bunkr', 'Other Sites',
+  'Aliases',
+  'Nationality',
+  'Ethnicity',
+  'Professions',
+  'Hair Color',
+  'Tattoos',
+  'Piercings',
+  'Pubic Hair',
+  'Performances',
+  'Profile Image URLs',
+  'Picture Sets',
+  'Bunkr',
+  'Other Sites',
 ]);
 
 export function createPerformerRepository({ url, key, tableName }) {
@@ -17,13 +28,19 @@ export function createPerformerRepository({ url, key, tableName }) {
     if (profileUrl) {
       const { data, error } = await table().select('*').eq('Babepedia', profileUrl).limit(2);
       if (error) throw error;
-      if (data.length > 1) throw new Error(`More than one row has Babepedia URL ${profileUrl}; refusing an ambiguous update.`);
+      if (data.length > 1)
+        throw new Error(
+          `More than one row has Babepedia URL ${profileUrl}; refusing an ambiguous update.`,
+        );
       if (data[0]) return data[0];
     }
 
     const { data, error } = await table().select('*').eq('Name', scraped.Name).limit(2);
     if (error) throw error;
-    if (data.length > 1) throw new Error(`More than one row has the exact Name ${scraped.Name}; refusing an ambiguous update.`);
+    if (data.length > 1)
+      throw new Error(
+        `More than one row has the exact Name ${scraped.Name}; refusing an ambiguous update.`,
+      );
     return data[0] || null;
   }
 

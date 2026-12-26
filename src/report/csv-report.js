@@ -11,8 +11,16 @@ export async function writeCsvReport(results, directory) {
   const timestamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
   const filePath = path.join(directory, `babepedia-scrape-${timestamp}.csv`);
   const columns = [
-    'performer_name', 'profile_url', 'status', 'database_action', 'row_uuid',
-    'scrape_method', 'fields_extracted', 'fields_missing', 'reason', 'completed_at',
+    'performer_name',
+    'profile_url',
+    'status',
+    'database_action',
+    'row_uuid',
+    'scrape_method',
+    'fields_extracted',
+    'fields_missing',
+    'reason',
+    'completed_at',
   ];
   const lines = [columns.join(',')];
   for (const result of results) {

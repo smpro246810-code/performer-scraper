@@ -6,11 +6,38 @@ import { createPerformerRepository } from './db/supabase-repository.js';
 import { writeCsvReport } from './report/csv-report.js';
 
 const PROFILE_FIELDS = [
-  'Aliases', 'Rating', 'Rank', 'Age', 'Born', 'Years active', 'Birthplace', 'Nationality',
-  'Ethnicity', 'Professions', 'Sexuality', 'Hair Color', 'Eye Color', 'Height', 'Weight',
-  'Measurements', 'Bra/Cup Size', 'Tattoos', 'Piercings', 'Pubic Hair', 'Performances',
-  'Body Type', 'Body Shape', 'Breast Type', 'Breast Implant Type', 'Breast Size', 'Breast Shape',
-  'Booty Type', 'Booty Size', 'Booty Shape', 'Age Group', 'Profile Image URLs',
+  'Aliases',
+  'Rating',
+  'Rank',
+  'Age',
+  'Born',
+  'Years active',
+  'Birthplace',
+  'Nationality',
+  'Ethnicity',
+  'Professions',
+  'Sexuality',
+  'Hair Color',
+  'Eye Color',
+  'Height',
+  'Weight',
+  'Measurements',
+  'Bra/Cup Size',
+  'Tattoos',
+  'Piercings',
+  'Pubic Hair',
+  'Performances',
+  'Body Type',
+  'Body Shape',
+  'Breast Type',
+  'Breast Implant Type',
+  'Breast Size',
+  'Breast Shape',
+  'Booty Type',
+  'Booty Size',
+  'Booty Shape',
+  'Age Group',
+  'Profile Image URLs',
 ];
 
 function parseArgs(args) {
@@ -37,13 +64,15 @@ function printHelp() {
 
 async function runWorkers(items, concurrency, worker) {
   let nextIndex = 0;
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (true) {
-      const index = nextIndex++;
-      if (index >= items.length) return;
-      await worker(items[index], index);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (true) {
+        const index = nextIndex++;
+        if (index >= items.length) return;
+        await worker(items[index], index);
+      }
+    }),
+  );
 }
 
 async function main() {
@@ -59,14 +88,18 @@ async function main() {
     browserFallback: config.browserFallback,
     baseUrl: config.babepediaBaseUrl,
   });
-  const repository = options.dryRun ? null : createPerformerRepository({
-    url: config.supabaseUrl,
-    key: config.supabaseKey,
-    tableName: config.tableName,
-  });
+  const repository = options.dryRun
+    ? null
+    : createPerformerRepository({
+        url: config.supabaseUrl,
+        key: config.supabaseKey,
+        tableName: config.tableName,
+      });
   const results = new Array(performers.length);
 
-  console.log(`Scraping ${performers.length} performers from Babepedia (concurrency: ${config.concurrency}).`);
+  console.log(
+    `Scraping ${performers.length} performers from Babepedia (concurrency: ${config.concurrency}).`,
+  );
   try {
     await runWorkers(performers, config.concurrency, async (performer, index) => {
       const profileUrl = toBabepediaUrl(performer.name, config.babepediaBaseUrl);
@@ -89,7 +122,8 @@ async function main() {
           scrape_method: scraped.method,
           fields_extracted: scraped.extractedFields.join(' | '),
           fields_missing: fieldsMissing.join(' | '),
-          reason: status === 'partial' ? 'Profile loaded, but most supported fields were not found.' : '',
+          reason:
+            status === 'partial' ? 'Profile loaded, but most supported fields were not found.' : '',
           completed_at: completedAt,
         };
         console.log(`[${index + 1}/${performers.length}] ${status}: ${performer.name}`);
@@ -106,7 +140,9 @@ async function main() {
           reason: error.message,
           completed_at: completedAt,
         };
-        console.error(`[${index + 1}/${performers.length}] failed: ${performer.name} — ${error.message}`);
+        console.error(
+          `[${index + 1}/${performers.length}] failed: ${performer.name} — ${error.message}`,
+        );
       }
     });
   } finally {
@@ -116,7 +152,9 @@ async function main() {
   const reportPath = await writeCsvReport(results, config.reportsDirectory);
   const failed = results.filter((result) => result.status === 'failed').length;
   const partial = results.filter((result) => result.status === 'partial').length;
-  console.log(`Finished: ${performers.length - failed - partial} complete, ${partial} partial, ${failed} failed.`);
+  console.log(
+    `Finished: ${performers.length - failed - partial} complete, ${partial} partial, ${failed} failed.`,
+  );
   console.log(`CSV report: ${reportPath}`);
   if (failed || partial) process.exitCode = 2;
 }

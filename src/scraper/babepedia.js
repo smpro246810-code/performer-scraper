@@ -2,7 +2,8 @@ import { chromium } from 'playwright';
 import { parseBabepediaProfile } from './parse-profile.js';
 import { toBabepediaUrl } from '../input/performers.js';
 
-const CHALLENGE_PATTERN = /just a moment|checking your browser|verify you are human|cf-chl-|challenge-platform/i;
+const CHALLENGE_PATTERN =
+  /just a moment|checking your browser|verify you are human|cf-chl-|challenge-platform/i;
 
 export class BabepediaScraper {
   #browser = null;
@@ -32,7 +33,9 @@ export class BabepediaScraper {
       });
       html = await response.text();
       if (CHALLENGE_PATTERN.test(html)) {
-        throw new Error('Babepedia returned an anti-bot challenge; the scraper will not attempt to bypass it.');
+        throw new Error(
+          'Babepedia returned an anti-bot challenge; the scraper will not attempt to bypass it.',
+        );
       }
       if (!response.ok) throw new Error(`Babepedia returned HTTP ${response.status}.`);
     } catch (error) {
@@ -60,20 +63,31 @@ export class BabepediaScraper {
             const type = route.request().resourceType();
             return ['image', 'media', 'font'].includes(type) ? route.abort() : route.continue();
           });
-          const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: this.#timeoutMs });
-          await page.waitForLoadState('networkidle', { timeout: Math.min(5_000, this.#timeoutMs) }).catch(() => {});
+          const response = await page.goto(url, {
+            waitUntil: 'domcontentloaded',
+            timeout: this.#timeoutMs,
+          });
+          await page
+            .waitForLoadState('networkidle', { timeout: Math.min(5_000, this.#timeoutMs) })
+            .catch(() => {});
           html = await page.content();
           if (CHALLENGE_PATTERN.test(html)) {
-            throw new Error('Babepedia returned an anti-bot challenge; the scraper will not attempt to bypass it.');
+            throw new Error(
+              'Babepedia returned an anti-bot challenge; the scraper will not attempt to bypass it.',
+            );
           }
-          if (response && !response.ok()) throw new Error(`Babepedia returned HTTP ${response.status()} in the browser.`);
+          if (response && !response.ok())
+            throw new Error(`Babepedia returned HTTP ${response.status()} in the browser.`);
           parsed = parseBabepediaProfile(html, { name: performer.name, url: page.url() });
         } finally {
           await page.close();
         }
       } catch (browserError) {
         if (httpError && browserError.message === 'page.goto: net::ERR_ABORTED') throw httpError;
-        throw new Error(`${browserError.message}${httpError ? ` (HTTP attempt: ${httpError.message})` : ''}`);
+        throw new Error(
+          `${browserError.message}${httpError ? ` (HTTP attempt: ${httpError.message})` : ''}`,
+          { cause: browserError },
+        );
       }
     }
 
