@@ -2,7 +2,8 @@ import path from 'node:path';
 import { config, validateDatabaseConfig } from './config.js';
 import { loadPerformers, toBabepediaUrl } from './input/performers.js';
 import { BabepediaScraper } from './scraper/babepedia.js';
-import { createPerformerRepository } from './db/supabase-repository.js';
+import { scrapeBoobpediaPubicHair } from './scraper/boobpedia.js';
+import { createPerformerRepository, matchCustomOption } from './db/supabase-repository.js';
 import { writeCsvReport } from './report/csv-report.js';
 
 const PROFILE_FIELDS = [
@@ -95,6 +96,20 @@ async function main() {
         key: config.supabaseKey,
         tableName: config.tableName,
       });
+  let breastTypeOptions = [];
+  let breastTypeOptionsError = '';
+  if (repository) {
+    try {
+      breastTypeOptions = await repository.getBreastTypeOptions();
+      console.log(`Loaded ${breastTypeOptions.length} Breast Type custom options.`);
+    } catch (error) {
+      breastTypeOptionsError = `Could not load Custom Options Breast Type values: ${error.message}`;
+      console.error(breastTypeOptionsError);
+    }
+  } else {
+    breastTypeOptionsError =
+      'Dry run: Custom Options were not loaded, so Breast Type was not mapped.';
+  }
   const results = new Array(performers.length);
 
   console.log(
@@ -106,13 +121,45 @@ async function main() {
       const completedAt = new Date().toISOString();
       try {
         const scraped = await scraper.scrape(performer);
+        const sourceErrors = breastTypeOptionsError ? [breastTypeOptionsError] : [];
+        try {
+          scraped.data['Pubic Hair'] = await scrapeBoobpediaPubicHair(
+            scraped.data.Boobpedia,
+            config.requestTimeoutMs,
+          );
+          if (!scraped.extractedFields.includes('Pubic Hair')) {
+            scraped.extractedFields.push('Pubic Hair');
+          }
+        } catch (error) {
+          sourceErrors.push(`Boobpedia Pubic Hair: ${error.message}`);
+        }
+        if (scraped.data['Breast Type']) {
+          const canonicalBreastType = matchCustomOption(
+            scraped.data['Breast Type'],
+            breastTypeOptions,
+          );
+          if (canonicalBreastType) {
+            scraped.data['Breast Type'] = canonicalBreastType;
+          } else {
+            sourceErrors.push(
+              `Custom Options Breast Type: no exact option matched "${scraped.data['Breast Type']}".`,
+            );
+            delete scraped.data['Breast Type'];
+            scraped.extractedFields = scraped.extractedFields.filter(
+              (field) => field !== 'Breast Type',
+            );
+          }
+        }
         let databaseResult = { action: 'dry-run', id: '' };
         if (repository) databaseResult = await repository.save(scraped.data);
         const fieldsMissing = PROFILE_FIELDS.filter((field) => {
           const value = scraped.data[field];
           return value == null || value === '' || (Array.isArray(value) && value.length === 0);
         });
-        const status = fieldsMissing.length > PROFILE_FIELDS.length * 0.65 ? 'partial' : 'success';
+        const status =
+          sourceErrors.length || fieldsMissing.length > PROFILE_FIELDS.length * 0.65
+            ? 'partial'
+            : 'success';
         results[index] = {
           performer_name: performer.name,
           profile_url: scraped.url || profileUrl,
@@ -122,8 +169,12 @@ async function main() {
           scrape_method: scraped.method,
           fields_extracted: scraped.extractedFields.join(' | '),
           fields_missing: fieldsMissing.join(' | '),
+          source_errors: sourceErrors.join(' | '),
           reason:
-            status === 'partial' ? 'Profile loaded, but most supported fields were not found.' : '',
+            sourceErrors.join(' | ') ||
+            (status === 'partial'
+              ? 'Profile loaded, but most supported fields were not found.'
+              : ''),
           completed_at: completedAt,
         };
         console.log(`[${index + 1}/${performers.length}] ${status}: ${performer.name}`);
@@ -137,6 +188,7 @@ async function main() {
           scrape_method: 'http/browser',
           fields_extracted: '',
           fields_missing: PROFILE_FIELDS.join(' | '),
+          source_errors: '',
           reason: error.message,
           completed_at: completedAt,
         };

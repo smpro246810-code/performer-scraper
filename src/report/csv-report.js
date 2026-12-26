@@ -19,6 +19,7 @@ export async function writeCsvReport(results, directory) {
     'scrape_method',
     'fields_extracted',
     'fields_missing',
+    'source_errors',
     'reason',
     'completed_at',
   ];

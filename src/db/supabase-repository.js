@@ -72,5 +72,29 @@ export function createPerformerRepository({ url, key, tableName }) {
     return { action: 'inserted', id: data.id };
   }
 
-  return { save };
+  async function getBreastTypeOptions() {
+    const { data, error } = await tableFor('Custom Options')
+      .select('"Breast Type"')
+      .not('Breast Type', 'is', null);
+    if (error) throw error;
+    return [...new Set(data.map((row) => row['Breast Type'].trim()).filter(Boolean))];
+  }
+
+  function tableFor(name) {
+    return supabase.from(name);
+  }
+
+  return { save, getBreastTypeOptions };
+}
+
+export function matchCustomOption(value, options) {
+  if (!value) return null;
+  const normalize = (text) =>
+    text
+      .trim()
+      .replace(/\s*\/\s*/g, '/')
+      .replace(/\s+/g, ' ')
+      .toLocaleLowerCase();
+  const normalizedValue = normalize(value);
+  return options.find((option) => normalize(option) === normalizedValue) || null;
 }
