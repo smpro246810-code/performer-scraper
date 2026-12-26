@@ -39,10 +39,9 @@ const LABELS = new Map([
   ['bra size', 'Bra/Cup Size'],
   ['tattoos', 'Tattoos'],
   ['piercings', 'Piercings'],
-  ['pubic hair', 'Pubic Hair'],
   ['performances', 'Performances'],
-  ['body type', 'Body Type'],
   ['body shape', 'Body Shape'],
+  ['boobs', 'Breast Type'],
   ['breast type', 'Breast Type'],
   ['breast implant type', 'Breast Implant Type'],
   ['breast size', 'Breast Size'],
@@ -117,6 +116,12 @@ function parseDate(value) {
 
 function extractPairs($) {
   const pairs = [];
+  $('.info-item').each((_, element) => {
+    const label = $(element).children('.label').first();
+    const value = $(element).children('.value').first();
+    if (label.length && value.length) pairs.push([label.text(), value.text()]);
+  });
+
   $('tr').each((_, row) => {
     const cells = $(row).children('th, td');
     if (cells.length < 2) return;
@@ -141,28 +146,82 @@ function extractPairs($) {
 }
 
 function imageUrls($, pageUrl) {
-  const candidates = [];
-  const contentImages = $('main img, #content img, #mw-content-text img, article img');
-  (contentImages.length ? contentImages : $('img')).each((_, element) => {
-    const image = $(element);
-    const raw =
-      image.attr('data-src') ||
-      image.attr('data-original') ||
-      image.attr('src') ||
-      image.attr('srcset')?.split(',')[0]?.trim().split(/\s+/)[0];
-    if (!raw || raw.startsWith('data:')) return;
-    const width = Number(image.attr('width'));
-    const height = Number(image.attr('height'));
-    if ((width && width < 80) || (height && height < 80)) return;
-    const url = new URL(raw, pageUrl);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-    if (
-      /logo|avatar|icon|banner|tracking|pixel/i.test(`${url.pathname} ${image.attr('alt') || ''}`)
-    )
-      return;
-    candidates.push(url.href);
-  });
-  return [...new Set(candidates)];
+  return [
+    ...new Set(
+      $('.left-column #profbox2 a[rel="gallery"][href]')
+        .map((_, element) => new URL($(element).attr('href'), pageUrl).href)
+        .get(),
+    ),
+  ];
+}
+
+function userUploadedPictureSets($, pageUrl) {
+  const heading = $('h2')
+    .filter((_, element) => /uploaded by our users/i.test($(element).text()))
+    .first();
+  if (!heading.length) return [];
+
+  const gallery = heading.nextAll('.gallery.useruploads2').first();
+  return [
+    ...new Set(
+      gallery
+        .find('a[href]')
+        .map((_, element) => new URL($(element).attr('href'), pageUrl).href)
+        .get(),
+    ),
+  ];
+}
+
+function parseAliases($, actualName) {
+  return $('.aliasbox')
+    .map((_, element) => {
+      const alias = cleanText($(element).find('.aliasname').first().text());
+      const site = cleanText($(element).find('.aliassite').first().text());
+      const note = cleanText($(element).find('.aliasnote').first().text());
+      if (alias && alias.toLocaleLowerCase() === actualName.toLocaleLowerCase()) return null;
+      const aliasValue = alias && site ? `${alias} - ${site}` : alias;
+      return aliasValue && note ? `${aliasValue} ${note}` : aliasValue;
+    })
+    .get()
+    .filter(Boolean);
+}
+
+function parseBorn($, value) {
+  const birthdayPath = $('a[href^="/birthdays/"]').first().attr('href');
+  const yearPath = $('a[href^="/born-in-the-year/"]').first().attr('href');
+  const monthDay = birthdayPath?.match(/\/(\d{1,2})-(\d{1,2})$/);
+  const year = yearPath?.match(/\/(\d{4})$/)?.[1];
+  if (monthDay && year) {
+    return `${year}-${monthDay[2].padStart(2, '0')}-${monthDay[1].padStart(2, '0')}`;
+  }
+  return parseDate(value);
+}
+
+function parsePerformances($) {
+  const heading = $('.info-item.info-title h3')
+    .filter((_, element) => cleanText($(element).text()).toLocaleLowerCase() === 'performances')
+    .first();
+  if (!heading.length) return [];
+
+  const values = [];
+  heading
+    .closest('.info-item')
+    .nextAll('.info-item')
+    .each((_, element) => {
+      const item = $(element);
+      if (item.hasClass('info-title')) return false;
+      const label = cleanText(item.children('.label').first().text()).replace(/:\s*$/, '');
+      const value = cleanText(item.children('.value').first().text());
+      if (label && value) values.push(`${label}: ${value}`);
+      return undefined;
+    });
+  return values;
+}
+
+function parseBraCupSize($, valueElement) {
+  const cleaned = valueElement.clone();
+  cleaned.find('#showcupconversions, #cupconversions, small').remove();
+  return cleanText(cleaned.text());
 }
 
 function extractStructuredData($) {
@@ -197,17 +256,54 @@ export function parseBabepediaProfile(html, { name, url }) {
   }
 
   const row = { Name: name, Babepedia: url };
+  const profileName = cleanText($('#babename').first().text());
+  if (profileName) row.Name = profileName;
+  const aliases = parseAliases($, row.Name);
+  if (aliases.length) row.Aliases = aliases;
+  const rating = $('.rating-global strong')
+    .first()
+    .text()
+    .match(/\d+(?:\.\d+)?/);
+  if (rating) row.Rating = Number(rating[0]);
+  const highestRank = $('.rating-rank a')
+    .filter((_, element) => /highest rank/i.test($(element).text()))
+    .first()
+    .text()
+    .match(/\d+/);
+  const rankCaption = $('.rating-rank small a')
+    .first()
+    .text()
+    .match(/#\s*(\d+)/);
+  if (highestRank) row.Rank = Number.parseInt(highestRank[0], 10);
+  else if (rankCaption) row.Rank = Number.parseInt(rankCaption[1], 10);
+
   for (const [rawLabel, rawValue] of extractPairs($)) {
     const field = LABELS.get(labelKey(rawLabel));
-    const value = cleanText(rawValue);
+    const valueElement = $('.info-item')
+      .filter((_, element) => {
+        return labelKey($(element).children('.label').first().text()) === labelKey(rawLabel);
+      })
+      .first()
+      .children('.value')
+      .first();
+    const value =
+      field === 'Bra/Cup Size' && valueElement.length
+        ? parseBraCupSize($, valueElement)
+        : cleanText(rawValue);
     if (!field || !value) continue;
-    if (ARRAY_FIELDS.has(field)) row[field] = splitValues(value);
+    if (field === 'Nationality') {
+      row[field] = splitValues(value).map((item) => item.replace(/^\((.*)\)$/, '$1').trim());
+    } else if (ARRAY_FIELDS.has(field)) row[field] = splitValues(value);
     else if (field === 'Age' || field === 'Rank') row[field] = parseInteger(value);
     else if (field === 'Rating' || field === 'Height' || field === 'Weight')
       row[field] = parseNumeric(value, field);
-    else if (field === 'Born') row[field] = parseDate(value);
+    else if (field === 'Born') row[field] = parseBorn($, value);
+    else if (field === 'Birthplace') row[field] = value.replace(/\s*\(#\d+\)\s*$/, '').trim();
     else row[field] = value;
   }
+
+  const performances = parsePerformances($);
+  if (performances.length) row.Performances = performances;
 
   const structured = extractStructuredData($);
   for (const item of structured) {
@@ -229,9 +325,9 @@ export function parseBabepediaProfile(html, { name, url }) {
     }
   }
 
-  row['Profile Image URLs'] = [
-    ...new Set([...(row['Profile Image URLs'] || []), ...imageUrls($, url)]),
-  ];
+  row['Profile Image URLs'] = imageUrls($, url);
+  const pictureSets = userUploadedPictureSets($, url);
+  if (pictureSets.length) row['Picture Sets'] = pictureSets;
   row.Name ||= name;
   if (!row.Professions?.length) row.Professions = undefined;
 
