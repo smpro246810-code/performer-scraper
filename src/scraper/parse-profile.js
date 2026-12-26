@@ -1,4 +1,5 @@
 import { load } from 'cheerio';
+import { relatedSiteLinks } from './related-site-links.js';
 
 const ARRAY_FIELDS = new Set([
   'Aliases',
@@ -258,6 +259,7 @@ export function parseBabepediaProfile(html, { name, url }) {
   const row = { Name: name, Babepedia: url };
   const profileName = cleanText($('#babename').first().text());
   if (profileName) row.Name = profileName;
+  Object.assign(row, relatedSiteLinks(row.Name));
   const aliases = parseAliases($, row.Name);
   if (aliases.length) row.Aliases = aliases;
   const rating = $('.rating-global strong')
