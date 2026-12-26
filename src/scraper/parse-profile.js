@@ -55,6 +55,7 @@ const LABELS = new Map([
 ]);
 
 const cleanText = (value) => value.replace(/\s+/g, ' ').trim();
+const ALLOWED_ALIAS_NOTES = new Set(['real name', 'full name', 'name at birth']);
 
 function labelKey(value) {
   return cleanText(value)
@@ -174,17 +175,26 @@ function userUploadedPictureSets($, pageUrl) {
 }
 
 function parseAliases($, actualName) {
-  return $('.aliasbox')
-    .map((_, element) => {
-      const alias = cleanText($(element).find('.aliasname').first().text());
-      const site = cleanText($(element).find('.aliassite').first().text());
-      const note = cleanText($(element).find('.aliasnote').first().text());
-      if (alias && alias.toLocaleLowerCase() === actualName.toLocaleLowerCase()) return null;
-      const aliasValue = alias && site ? `${alias} - ${site}` : alias;
-      return aliasValue && note ? `${aliasValue} ${note}` : aliasValue;
-    })
-    .get()
-    .filter(Boolean);
+  const groups = new Map();
+  $('.aliasbox').each((_, element) => {
+    const alias = cleanText($(element).find('.aliasname').first().text());
+    if (!alias || alias.toLocaleLowerCase() === actualName.toLocaleLowerCase()) return;
+
+    const key = alias.toLocaleLowerCase();
+    const existing = groups.get(key) || { alias, sites: new Set(), notes: new Set() };
+    const site = cleanText($(element).find('.aliassite').first().text());
+    const rawNote = cleanText($(element).find('.aliasnote').first().text());
+    const noteText = rawNote.replace(/^\(|\)$/g, '').trim();
+    const note = ALLOWED_ALIAS_NOTES.has(noteText.toLocaleLowerCase()) ? `(${noteText})` : '';
+    if (site) existing.sites.add(site);
+    if (note) existing.notes.add(note);
+    groups.set(key, existing);
+  });
+
+  return [...groups.values()].map(({ alias, sites, notes }) => {
+    const aliasValue = sites.size === 1 ? `${alias} - ${[...sites][0]}` : alias;
+    return [...notes].reduce((value, note) => `${value} ${note}`, aliasValue);
+  });
 }
 
 function parseBorn($, value) {

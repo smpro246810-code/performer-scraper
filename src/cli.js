@@ -3,7 +3,11 @@ import { config, validateDatabaseConfig } from './config.js';
 import { loadPerformers, toBabepediaUrl } from './input/performers.js';
 import { BabepediaScraper } from './scraper/babepedia.js';
 import { scrapeBoobpediaPubicHair } from './scraper/boobpedia.js';
-import { createPerformerRepository, matchCustomOption } from './db/supabase-repository.js';
+import {
+  createPerformerRepository,
+  matchCustomOption,
+  resolveAgeGroup,
+} from './db/supabase-repository.js';
 import { writeCsvReport } from './report/csv-report.js';
 
 const PROFILE_FIELDS = [
@@ -96,19 +100,21 @@ async function main() {
         key: config.supabaseKey,
         tableName: config.tableName,
       });
-  let breastTypeOptions = [];
-  let breastTypeOptionsError = '';
+  let customOptions = { breastTypeOptions: [], ageGroupOptions: [] };
+  let customOptionsError = '';
   if (repository) {
     try {
-      breastTypeOptions = await repository.getBreastTypeOptions();
-      console.log(`Loaded ${breastTypeOptions.length} Breast Type custom options.`);
+      customOptions = await repository.getCustomOptions();
+      console.log(
+        `Loaded ${customOptions.breastTypeOptions.length} Breast Type and ${customOptions.ageGroupOptions.length} Age custom options.`,
+      );
     } catch (error) {
-      breastTypeOptionsError = `Could not load Custom Options Breast Type values: ${error.message}`;
-      console.error(breastTypeOptionsError);
+      customOptionsError = `Could not load Custom Options values: ${error.message}`;
+      console.error(customOptionsError);
     }
   } else {
-    breastTypeOptionsError =
-      'Dry run: Custom Options were not loaded, so Breast Type was not mapped.';
+    customOptionsError =
+      'Dry run: Custom Options were not loaded, so Breast Type and Age Group were not mapped.';
   }
   const results = new Array(performers.length);
 
@@ -121,7 +127,7 @@ async function main() {
       const completedAt = new Date().toISOString();
       try {
         const scraped = await scraper.scrape(performer);
-        const sourceErrors = breastTypeOptionsError ? [breastTypeOptionsError] : [];
+        const sourceErrors = customOptionsError ? [customOptionsError] : [];
         try {
           scraped.data['Pubic Hair'] = await scrapeBoobpediaPubicHair(
             scraped.data.Boobpedia,
@@ -136,7 +142,7 @@ async function main() {
         if (scraped.data['Breast Type']) {
           const canonicalBreastType = matchCustomOption(
             scraped.data['Breast Type'],
-            breastTypeOptions,
+            customOptions.breastTypeOptions,
           );
           if (canonicalBreastType) {
             scraped.data['Breast Type'] = canonicalBreastType;
@@ -148,6 +154,18 @@ async function main() {
             scraped.extractedFields = scraped.extractedFields.filter(
               (field) => field !== 'Breast Type',
             );
+          }
+        }
+        if (scraped.data.Age !== undefined && scraped.data.Age !== null) {
+          const ageGroup = resolveAgeGroup(scraped.data.Age, customOptions.ageGroupOptions);
+          if (ageGroup.option) {
+            scraped.data['Age Group'] = ageGroup.option;
+            if (!scraped.extractedFields.includes('Age Group')) {
+              scraped.extractedFields.push('Age Group');
+            }
+          } else if (ageGroup.reason) {
+            sourceErrors.push(`Custom Options Age Group: ${ageGroup.reason}`);
+            delete scraped.data['Age Group'];
           }
         }
         let databaseResult = { action: 'dry-run', id: '' };

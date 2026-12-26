@@ -72,19 +72,22 @@ export function createPerformerRepository({ url, key, tableName }) {
     return { action: 'inserted', id: data.id };
   }
 
-  async function getBreastTypeOptions() {
-    const { data, error } = await tableFor('Custom Options')
-      .select('"Breast Type"')
-      .not('Breast Type', 'is', null);
+  async function getCustomOptions() {
+    const { data, error } = await tableFor('Custom Options').select('"Breast Type", "Age"');
     if (error) throw error;
-    return [...new Set(data.map((row) => row['Breast Type'].trim()).filter(Boolean))];
+    return {
+      breastTypeOptions: [
+        ...new Set(data.map((row) => row['Breast Type']?.trim()).filter(Boolean)),
+      ],
+      ageGroupOptions: [...new Set(data.map((row) => row.Age?.trim()).filter(Boolean))],
+    };
   }
 
   function tableFor(name) {
     return supabase.from(name);
   }
 
-  return { save, getBreastTypeOptions };
+  return { save, getCustomOptions };
 }
 
 export function matchCustomOption(value, options) {
@@ -97,4 +100,27 @@ export function matchCustomOption(value, options) {
       .toLocaleLowerCase();
   const normalizedValue = normalize(value);
   return options.find((option) => normalize(option) === normalizedValue) || null;
+}
+
+export function resolveAgeGroup(age, options) {
+  if (!Number.isFinite(age)) return { option: null, reason: '' };
+
+  const ranges = options.flatMap((option) => {
+    const openEnded = option.match(/(\d+)\s*\+/);
+    const bounded = option.match(/(\d+)\s*(?:-|–|to)\s*(\d+)/i);
+    if (openEnded) {
+      return [{ option, minimum: Number(openEnded[1]), maximum: Number.POSITIVE_INFINITY }];
+    }
+    if (bounded) {
+      return [{ option, minimum: Number(bounded[1]), maximum: Number(bounded[2]) }];
+    }
+    return [];
+  });
+
+  const matches = ranges.filter(({ minimum, maximum }) => age >= minimum && age <= maximum);
+  if (matches.length === 1) return { option: matches[0].option, reason: '' };
+  if (matches.length > 1) {
+    return { option: null, reason: `age ${age} matches multiple Custom Options Age ranges.` };
+  }
+  return { option: null, reason: `no Custom Options Age range matches age ${age}.` };
 }
