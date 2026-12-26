@@ -1,0 +1,47 @@
+# Performer scraper
+
+Scrapes metadata and image URLs from Babepedia profile pages and writes one row per performer to the Supabase `public."Performers"` table. Images are not downloaded or uploaded; their URLs are stored in `"Profile Image URLs"`.
+
+## Setup
+
+1. Install Node.js 22 or newer.
+2. Install dependencies: `npm install`.
+3. Install the Playwright Chromium browser: `npx playwright install chromium`.
+4. Copy `.env.example` to `.env` and set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+5. Put one performer name per line in `data/performers_list.txt`.
+
+Keep the Supabase service-role key private. It bypasses Row Level Security and must never be bundled into a client-side app.
+
+## Run
+
+```powershell
+npm start
+npm start -- --dry-run
+npm start -- --input .\data\performers_list.txt
+```
+
+The scraper tries ordinary HTTP first and uses a standard Playwright browser only when the page needs JavaScript or the HTTP response cannot be parsed. It uses a small configurable concurrency (`SCRAPE_CONCURRENCY`, default `3`) and does not use stealth plugins or anti-bot challenge bypasses. If Babepedia returns a challenge page, that profile is marked failed with the reason in the CSV report.
+
+## Database behavior
+
+- A row is looked up by exact `"Babepedia"` profile URL first, then by exact `"Name"` for legacy rows.
+- Existing rows are updated by their UUID `id`; new rows are inserted and receive the database-generated UUID.
+- Non-empty scraped values overwrite existing values. Missing/empty scrape values leave existing database values intact.
+- `"Category"` is derived from `"Professions"`: `Porn Star` → `Pornstar`; otherwise `Actress` → `Celeb`; all other/missing profession lists → `OF Model`.
+- For numeric measurements, height is normalized to centimeters and weight to kilograms when source units are present; a bare number is kept as-is.
+- `updated_at` is set on updates and inserts.
+
+## Reports
+
+Each run writes a timestamped CSV into `reports/`. It includes each input performer, generated profile URL, scrape status, database action and UUID, method used, extracted/missing field names, failure/partial reason, and completion time. Failed profiles do not stop the rest of the run.
+
+## Project structure
+
+- `src/cli.js` — command-line entry point and bounded worker pool
+- `src/config.js` — environment/configuration
+- `src/input/` — performer input and Babepedia URL generation
+- `src/scraper/` — HTTP/browser fetching and profile parsing
+- `src/db/` — category derivation and Supabase repository
+- `src/report/` — CSV report writer
+- `data/` — performer names
+- `reports/` — generated run reports
