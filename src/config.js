@@ -18,7 +18,10 @@ export const config = {
   inputFile: path.resolve(projectRoot, process.env.PERFORMERS_FILE || 'data/performers_list.txt'),
   reportsDirectory: path.resolve(projectRoot, process.env.REPORTS_DIRECTORY || 'reports'),
   supabaseUrl: process.env.SUPABASE_URL,
-  supabaseKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY,
+  supabaseKey:
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY,
   tableName: process.env.SUPABASE_TABLE || 'Performers',
   concurrency: positiveInteger(process.env.SCRAPE_CONCURRENCY, 3, 'SCRAPE_CONCURRENCY'),
   requestTimeoutMs: positiveInteger(process.env.REQUEST_TIMEOUT_MS, 30_000, 'REQUEST_TIMEOUT_MS'),
@@ -29,7 +32,8 @@ export const config = {
 export function validateDatabaseConfig() {
   const missing = [];
   if (!config.supabaseUrl) missing.push('SUPABASE_URL');
-  if (!config.supabaseKey) missing.push('SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_KEY)');
+  if (!config.supabaseKey)
+    missing.push('SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY for legacy projects)');
   if (missing.length) {
     throw new Error(`Missing database configuration: ${missing.join(', ')}. Add them to .env.`);
   }

@@ -7,10 +7,12 @@ Scrapes metadata and image URLs from Babepedia profile pages and writes one row 
 1. Install Node.js 22 or newer.
 2. Install dependencies: `npm install`.
 3. Install the Playwright Chromium browser: `npx playwright install chromium`.
-4. Copy `.env.example` to `.env` and set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+4. Copy `.env.example` to `.env` and set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 5. Put one performer name per line in `data/performers_list.txt`.
 
 Keep the Supabase service-role key private. It bypasses Row Level Security and must never be bundled into a client-side app.
+
+If a run reports `permission denied for table Performers`, apply the SQL in `supabase/migrations/20261226000000_grant_performers_service_role.sql` in the Supabase SQL Editor. The scraper performs `SELECT`, `INSERT`, and `UPDATE` operations; the migration grants only those table privileges to `service_role`.
 
 ## Run
 
