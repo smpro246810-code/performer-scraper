@@ -23,7 +23,8 @@ export function toBabepediaUrl(name, baseUrl) {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, ' and ')
-    .replace(/[^\p{L}\p{N}]+/gu, '_')
+    .replace(/\s*\(/g, '_(')
+    .replace(/[^\p{L}\p{N}()]+/gu, '_')
     .replace(/^_+|_+$/g, '');
 
   return `${baseUrl}/babe/${encodeURIComponent(slug).replaceAll('%5F', '_')}`;
