@@ -17,6 +17,31 @@ const ARRAY_COLUMNS = new Set([
   'Other Sites',
 ]);
 
+const PROTECTED_EXISTING_COLUMNS = new Set([
+  'Name',
+  'Aliases',
+  'Category',
+  'Ethnicity',
+  'Pubic Hair',
+  'Body Type',
+  'Breast Type',
+  'Boobpedia',
+  'Porn Pics',
+  'TW Pornstars',
+  'Profile Image URLs',
+  'Picture Sets',
+  'Leakshaven',
+  'Bunkr',
+  'WatchPorn',
+  'FoxPrn',
+  'HQporner',
+  'WhoresHub',
+  'Eporner',
+  'Perverzija',
+  'PornTrex',
+  'TNAFlix',
+]);
+
 export function createPerformerRepository({ url, key, tableName }) {
   const supabase = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -62,7 +87,10 @@ export function createPerformerRepository({ url, key, tableName }) {
     patch['updated_at'] = new Date().toISOString();
 
     if (existing) {
-      const { error } = await table().update(patch).eq('id', existing.id);
+      const updatePatch = Object.fromEntries(
+        Object.entries(patch).filter(([column]) => !PROTECTED_EXISTING_COLUMNS.has(column)),
+      );
+      const { error } = await table().update(updatePatch).eq('id', existing.id);
       if (error) throw error;
       return { action: 'updated', id: existing.id };
     }
