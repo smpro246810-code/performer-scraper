@@ -132,9 +132,6 @@ async function main() {
   if (repository) {
     try {
       customOptions = await repository.getCustomOptions();
-      console.log(
-        `Loaded ${customOptions.breastTypeOptions.length} Breast Type and ${customOptions.ageGroupOptions.length} Age custom options.`,
-      );
     } catch (error) {
       customOptionsError = `Could not load Custom Options values: ${error.message}`;
       console.error(customOptionsError);
