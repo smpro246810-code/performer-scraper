@@ -56,6 +56,13 @@ const LABELS = new Map([
 
 const cleanText = (value) => value.replace(/\s+/g, ' ').trim();
 const ALLOWED_ALIAS_NOTES = new Set(['real name', 'full name', 'name at birth']);
+const SOUTH_ASIAN_NATIONALITIES = new Set([
+  'bangladeshi',
+  'indian',
+  'nepalese',
+  'pakistani',
+  'sri lankan',
+]);
 
 function labelKey(value) {
   return cleanText(value)
@@ -312,6 +319,16 @@ export function parseBabepediaProfile(html, { name, url }) {
     else if (field === 'Born') row[field] = parseBorn($, value);
     else if (field === 'Birthplace') row[field] = value.replace(/\s*\(#\d+\)\s*$/, '').trim();
     else row[field] = value;
+  }
+
+  if (
+    row.Nationality?.some((nationality) =>
+      SOUTH_ASIAN_NATIONALITIES.has(cleanText(nationality).toLocaleLowerCase()),
+    )
+  ) {
+    row.Ethnicity = row.Ethnicity?.map((ethnicity) =>
+      cleanText(ethnicity).toLocaleLowerCase() === 'asian' ? 'South Asian' : ethnicity,
+    );
   }
 
   const performances = parsePerformances($);
