@@ -23,7 +23,9 @@ export const config = {
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_KEY,
   tableName: process.env.SUPABASE_TABLE || 'Performers',
-  concurrency: positiveInteger(process.env.SCRAPE_CONCURRENCY, 3, 'SCRAPE_CONCURRENCY'),
+  concurrency: positiveInteger(process.env.SCRAPE_CONCURRENCY, 1, 'SCRAPE_CONCURRENCY'),
+  scrapeRetries: positiveInteger(process.env.SCRAPE_RETRIES, 2, 'SCRAPE_RETRIES'),
+  retryDelayMs: positiveInteger(process.env.RETRY_DELAY_MS, 2_000, 'RETRY_DELAY_MS'),
   requestTimeoutMs: positiveInteger(process.env.REQUEST_TIMEOUT_MS, 30_000, 'REQUEST_TIMEOUT_MS'),
   browserFallback: process.env.BROWSER_FALLBACK !== 'false',
   babepediaBaseUrl: 'https://www.babepedia.com',

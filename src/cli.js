@@ -2,7 +2,10 @@ import path from 'node:path';
 import { config, validateDatabaseConfig } from './config.js';
 import { loadPerformers, toBabepediaUrl } from './input/performers.js';
 import { BabepediaScraper } from './scraper/babepedia.js';
-import { scrapeBoobpediaPubicHair } from './scraper/boobpedia.js';
+import {
+  scrapeBoobpediaBreastImplantType,
+  scrapeBoobpediaPubicHair,
+} from './scraper/boobpedia.js';
 import {
   createPerformerRepository,
   matchCustomOption,
@@ -80,6 +83,30 @@ async function runWorkers(items, concurrency, worker) {
   );
 }
 
+function isRetryableScrapeError(error) {
+  const message = error.message || '';
+  if (/anti-bot challenge|profile was not found/i.test(message)) return false;
+  return (
+    /HTTP (?:429|5\d\d)/i.test(message) ||
+    /timeout|timed out|fetch failed|network|ECONN|EAI_AGAIN|ENOTFOUND|net::ERR_/i.test(message)
+  );
+}
+
+async function scrapeWithRetries(scraper, performer) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await scraper.scrape(performer);
+    } catch (error) {
+      if (attempt >= config.scrapeRetries || !isRetryableScrapeError(error)) throw error;
+      const delayMs = config.retryDelayMs * 2 ** attempt;
+      console.warn(
+        `Retrying ${performer.name} in ${delayMs}ms after transient error (${attempt + 1}/${config.scrapeRetries} retries): ${error.message}`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return printHelp();
@@ -126,7 +153,7 @@ async function main() {
       const profileUrl = toBabepediaUrl(performer.name, config.babepediaBaseUrl);
       const completedAt = new Date().toISOString();
       try {
-        const scraped = await scraper.scrape(performer);
+        const scraped = await scrapeWithRetries(scraper, performer);
         const sourceErrors = customOptionsError ? [customOptionsError] : [];
         try {
           scraped.data['Pubic Hair'] = await scrapeBoobpediaPubicHair(
@@ -139,6 +166,25 @@ async function main() {
         } catch (error) {
           sourceErrors.push(`Boobpedia Pubic Hair: ${error.message}`);
         }
+        const breastType = scraped.data['Breast Type']?.trim().toLocaleLowerCase();
+        if (breastType === 'fake/enhanced') {
+          try {
+            scraped.data['Breast Implant Type'] = await scrapeBoobpediaBreastImplantType(
+              scraped.data.Boobpedia,
+              config.requestTimeoutMs,
+            );
+            if (!scraped.extractedFields.includes('Breast Implant Type')) {
+              scraped.extractedFields.push('Breast Implant Type');
+            }
+          } catch (error) {
+            sourceErrors.push(`Boobpedia Breast Implant Type: ${error.message}`);
+          }
+        } else {
+          delete scraped.data['Breast Implant Type'];
+          scraped.extractedFields = scraped.extractedFields.filter(
+            (field) => field !== 'Breast Implant Type',
+          );
+        }
         if (scraped.data['Breast Type']) {
           const canonicalBreastType = matchCustomOption(
             scraped.data['Breast Type'],
@@ -146,6 +192,10 @@ async function main() {
           );
           if (canonicalBreastType) {
             scraped.data['Breast Type'] = canonicalBreastType;
+          } else if (
+            scraped.data['Breast Type'].toLocaleLowerCase() === 'real (removed implants)'
+          ) {
+            scraped.data['Breast Type'] = 'Real (Removed implants)';
           } else {
             sourceErrors.push(
               `Custom Options Breast Type: no exact option matched "${scraped.data['Breast Type']}".`,

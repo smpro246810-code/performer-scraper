@@ -41,6 +41,7 @@ const LABELS = new Map([
   ['tattoos', 'Tattoos'],
   ['piercings', 'Piercings'],
   ['performances', 'Performances'],
+  ['body type', 'Body Type'],
   ['body shape', 'Body Shape'],
   ['boobs', 'Breast Type'],
   ['breast type', 'Breast Type'],
@@ -242,6 +243,20 @@ function parseBraCupSize($, valueElement) {
   return cleanText(cleaned.text());
 }
 
+function parseBreastType($, valueElement, rawValue) {
+  const stripMoreInfo = (value) =>
+    cleanText(value)
+      .replace(/\s*\(\s*more info\s*\)/gi, '')
+      .replace(/\s*\(\s*\)/g, '')
+      .trim();
+  if (!valueElement.length) {
+    return stripMoreInfo(rawValue);
+  }
+  const cleaned = valueElement.clone();
+  cleaned.find('a').filter((_, link) => /more info/i.test($(link).text())).remove();
+  return stripMoreInfo(cleaned.text());
+}
+
 function extractStructuredData($) {
   const objects = [];
   $('script[type="application/ld+json"]').each((_, script) => {
@@ -308,7 +323,9 @@ export function parseBabepediaProfile(html, { name, url }) {
     const value =
       field === 'Bra/Cup Size' && valueElement.length
         ? parseBraCupSize($, valueElement)
-        : cleanText(rawValue);
+        : field === 'Breast Type'
+          ? parseBreastType($, valueElement, rawValue)
+          : cleanText(rawValue);
     if (!field || !value) continue;
     if (field === 'Nationality') {
       row[field] = splitValues(value).map((item) => item.replace(/^\((.*)\)$/, '$1').trim());

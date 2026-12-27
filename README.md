@@ -31,7 +31,7 @@ npm run lint         # Run ESLint
 npm run lint:fix     # Apply safe ESLint fixes
 ```
 
-The scraper tries ordinary HTTP first and uses a standard Playwright browser only when the page needs JavaScript or the HTTP response cannot be parsed. It uses a small configurable concurrency (`SCRAPE_CONCURRENCY`, default `3`) and does not use stealth plugins or anti-bot challenge bypasses. If Babepedia returns a challenge page, that profile is marked failed with the reason in the CSV report.
+The scraper tries ordinary HTTP first and uses a standard Playwright browser only when the page needs JavaScript or the HTTP response cannot be parsed. It uses configurable concurrency (`SCRAPE_CONCURRENCY`, default `1`) and does not use stealth plugins or anti-bot challenge bypasses. Transient network, timeout, HTTP 429, and HTTP 5xx errors are retried up to `SCRAPE_RETRIES` times (default `2`) with exponential backoff starting at `RETRY_DELAY_MS` (default `2000`). Detected anti-bot challenges and other permanent errors are not retried; the profile is marked failed with the reason in the CSV report. `Body Type` is saved from Babepedia when present. When Babepedia's `Breast Type` is `Fake/Enhanced` (case-insensitive), `Breast Implant Type` is read from the Boobpedia `Boobs` row; values such as `silicone implants` are saved as the material alone (for example, `Silicone`). Otherwise, the implant lookup is skipped and no implant type is saved.
 
 ## Database behavior
 
