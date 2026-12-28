@@ -253,7 +253,10 @@ function parseBreastType($, valueElement, rawValue) {
     return stripMoreInfo(rawValue);
   }
   const cleaned = valueElement.clone();
-  cleaned.find('a').filter((_, link) => /more info/i.test($(link).text())).remove();
+  cleaned
+    .find('a')
+    .filter((_, link) => /more info/i.test($(link).text()))
+    .remove();
   return stripMoreInfo(cleaned.text());
 }
 

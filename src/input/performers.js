@@ -24,7 +24,7 @@ export function toBabepediaUrl(name, baseUrl) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, ' and ')
     .replace(/\s*\(/g, '_(')
-    .replace(/[^\p{L}\p{N}()]+/gu, '_')
+    .replace(/[^\p{L}\p{N}()-]+/gu, '_')
     .replace(/^_+|_+$/g, '');
 
   return `${baseUrl}/babe/${encodeURIComponent(slug).replaceAll('%5F', '_')}`;

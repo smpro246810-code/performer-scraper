@@ -2,10 +2,7 @@ import path from 'node:path';
 import { config, validateDatabaseConfig } from './config.js';
 import { loadPerformers, toBabepediaUrl } from './input/performers.js';
 import { BabepediaScraper } from './scraper/babepedia.js';
-import {
-  scrapeBoobpediaBreastImplantType,
-  scrapeBoobpediaPubicHair,
-} from './scraper/boobpedia.js';
+import { scrapeBoobpediaBreastImplantType, scrapeBoobpediaPubicHair } from './scraper/boobpedia.js';
 import {
   createPerformerRepository,
   matchCustomOption,

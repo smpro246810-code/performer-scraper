@@ -22,6 +22,32 @@ npm start -- --dry-run
 npm start -- --input .\data\performers_list.txt
 ```
 
+## Custom SQL queries
+
+Store named read-only SELECT queries in `custom-queries/queries.sql`:
+
+```sql
+-- name: pornstar_names
+-- description: Pornstar names in ascending order
+SELECT "Name"
+FROM public."Performers"
+WHERE "Category" = 'Pornstar'
+ORDER BY "Name" ASC;
+```
+
+Set `DATABASE_URL` in `.env`, then run:
+
+```powershell
+npm run query -- --list
+npm run query -- --name pornstar_names
+npm run query -- --name query_one --name query_two
+npm run query -- --all
+```
+
+Each run creates a new timestamped text file in `custom-query-results/`. The runner permits only
+single SELECT statements (including WITH ... SELECT) and sets the PostgreSQL session transaction
+to read-only. Use a read-only database role for the `DATABASE_URL` where possible.
+
 ## Code quality
 
 ```powershell
