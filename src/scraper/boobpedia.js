@@ -1,4 +1,5 @@
 import { load } from 'cheerio';
+import { normalizePubicHairValue } from '../normalization.js';
 
 const cleanText = (value) => value.replace(/\s+/g, ' ').trim();
 
@@ -23,7 +24,13 @@ export async function scrapeBoobpediaPubicHair(url, timeoutMs) {
     ) {
       return;
     }
-    values.push(...cleanText($(cells[1]).text()).split(',').map(cleanText).filter(Boolean));
+    values.push(
+      ...cleanText($(cells[1]).text())
+        .split(',')
+        .map(cleanText)
+        .filter(Boolean)
+        .map(normalizePubicHairValue),
+    );
   });
 
   const uniqueValues = [...new Set(values)];

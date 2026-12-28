@@ -38,7 +38,7 @@ The scraper tries ordinary HTTP first and uses a standard Playwright browser onl
 - A row is looked up by exact `"Babepedia"` profile URL first, then by exact `"Name"` for legacy rows.
 - Existing rows are updated by their UUID `id`; new rows are inserted and receive the database-generated UUID.
 - Non-empty scraped values overwrite existing values. Missing/empty scrape values leave existing database values intact.
-- For existing rows, `Name`, `Aliases`, `Category`, `Ethnicity`, `Pubic Hair`, `Body Type`, `Breast Type`, `Boobpedia`, `Porn Pics`, `TW Pornstars`, `Profile Image URLs`, `Picture Sets`, `Leakshaven`, `Bunkr`, `WatchPorn`, `FoxPrn`, `HQporner`, `WhoresHub`, `Eporner`, `Perverzija`, `PornTrex`, and `TNAFlix` are left unchanged. These columns are still populated on new rows.
+- For existing rows, `Name`, `Aliases`, `Category`, `Ethnicity`, `Pubic Hair`, `Body Type`, `Breast Type`, `Breast Implant Type`, `Boobpedia`, `Porn Pics`, `TW Pornstars`, `Profile Image URLs`, `Picture Sets`, `Leakshaven`, `Bunkr`, `WatchPorn`, `FoxPrn`, `HQporner`, `WhoresHub`, `Eporner`, `Perverzija`, `PornTrex`, and `TNAFlix` are left unchanged. These columns are still populated on new rows.
 - `"Category"` is derived from `"Professions"`: `Porn Star` or `MILF Porn Star` (including entries marked `(former)`) → `Pornstar`; otherwise `Actress` → `Celeb`; all other/missing profession lists → `OF Model`.
 - For numeric measurements, height is normalized to centimeters and weight to kilograms when source units are present; a bare number is kept as-is.
 - `updated_at` is set on updates and inserts.

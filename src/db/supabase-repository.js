@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { deriveCategory } from './category.js';
+import { normalizePubicHairValue } from '../normalization.js';
 
 const ARRAY_COLUMNS = new Set([
   'Aliases',
@@ -22,9 +23,9 @@ const PROTECTED_EXISTING_COLUMNS = new Set([
   'Aliases',
   'Category',
   'Ethnicity',
-  'Pubic Hair',
   'Body Type',
   'Breast Type',
+  'Breast Implant Type',
   'Boobpedia',
   'Porn Pics',
   'TW Pornstars',
@@ -72,6 +73,9 @@ export function createPerformerRepository({ url, key, tableName }) {
   async function save(scraped) {
     const existing = await findExisting(scraped);
     const extracted = { ...scraped };
+    if (Array.isArray(extracted['Pubic Hair'])) {
+      extracted['Pubic Hair'] = [...new Set(extracted['Pubic Hair'].map(normalizePubicHairValue))];
+    }
     if (Array.isArray(extracted.Professions) && extracted.Professions.length) {
       extracted.Category = deriveCategory(extracted.Professions);
     } else if (!existing?.Category) {
